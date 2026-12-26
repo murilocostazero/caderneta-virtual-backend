@@ -353,7 +353,7 @@ router.post('/forgot-password', async (req, res) => {
         const resetLink = `https://cadernetavirtual-phggv.ondigitalocean.app/reset-password?token=${token}`;
 
         await transporter.sendMail({
-            from: '"Caderneta Virtual" <cadernetavirtual0@gmail.com>',
+            from: `"Caderneta Virtual" <${process.env.EMAIL_USER}>`,
             to: user.email,
             subject: 'Redefinição de senha',
             html: `
