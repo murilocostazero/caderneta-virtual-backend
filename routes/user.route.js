@@ -13,48 +13,48 @@ router.get('/', (req, res) => {
     res.json({ data: 'Olá mundo!' });
 });
 
-router.post('/create-account', async (req, res) => {
-    try {
-        const { name, email, password, userType } = req.body;
+// router.post('/create-account', async (req, res) => {
+//     try {
+//         const { name, email, password, userType } = req.body;
 
-        if (!name || !email || !password || !userType) {
-            return res.status(400).json({ message: 'Email, senha e área de formação são obrigatórios.' });
-        }
+//         if (!name || !email || !password || !userType) {
+//             return res.status(400).json({ message: 'Email, senha e área de formação são obrigatórios.' });
+//         }
 
-        const existingUser = await User.findOne({ email });
-        if (existingUser) {
-            return res.status(400).json({ message: 'E-mail já está em uso.' });
-        }
+//         const existingUser = await User.findOne({ email });
+//         if (existingUser) {
+//             return res.status(400).json({ message: 'E-mail já está em uso.' });
+//         }
 
-        // Hash da senha
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
+//         // Hash da senha
+//         const salt = await bcrypt.genSalt(10);
+//         const hashedPassword = await bcrypt.hash(password, salt);
 
-        const user = new User({
-            name,
-            email,
-            password: hashedPassword, // salva a senha criptografada
-            userType,
-        });
+//         const user = new User({
+//             name,
+//             email,
+//             password: hashedPassword, // salva a senha criptografada
+//             userType,
+//         });
 
-        await user.save();
+//         await user.save();
 
-        const accessToken = jwt.sign({ user }, process.env.ACCESS_TOKEN_SECRET, {
-            expiresIn: '36000m'
-        });
+//         const accessToken = jwt.sign({ user }, process.env.ACCESS_TOKEN_SECRET, {
+//             expiresIn: '36000m'
+//         });
 
-        return res.status(200).json({
-            error: false,
-            user,
-            accessToken,
-            message: 'Cadastro completo'
-        });
+//         return res.status(200).json({
+//             error: false,
+//             user,
+//             accessToken,
+//             message: 'Cadastro completo'
+//         });
 
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'Erro ao criar conta.' });
-    }
-});
+//     } catch (error) {
+//         console.error(error);
+//         res.status(500).json({ message: 'Erro ao criar conta.' });
+//     }
+// });
 
 router.post('/login', async (req, res) => {
     const { email, password } = req.body;
