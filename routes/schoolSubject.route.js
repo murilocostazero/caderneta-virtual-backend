@@ -1,3 +1,4 @@
+const access = require('../access');
 const express = require('express');
 const router = express.Router();
 const SchoolSubject = require('../models/schoolSubject.model');
@@ -5,7 +6,7 @@ const User = require('../models/user.model'); // Para manipular associações co
 const { authenticateToken } = require('../utilities');
 
 // Rota para buscar uma disciplina específica
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/:id', authenticateToken, access.subjectRead, async (req, res) => {
     try {
         const subject = await SchoolSubject.findById(req.params.id).populate('teachers');
         if (!subject) return res.status(404).json({ message: 'Disciplina não encontrada.' });
@@ -16,7 +17,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 });
 
 // Rota para buscar todas as disciplinas da escola
-router.get('/school/:schoolId', authenticateToken, async (req, res) => {
+router.get('/school/:schoolId', authenticateToken, access.schoolMember('schoolId'), async (req, res) => {
     try {
         const subjects = await SchoolSubject.find({ school: req.params.schoolId })
             .populate('teachers')        
@@ -29,7 +30,7 @@ router.get('/school/:schoolId', authenticateToken, async (req, res) => {
 });
 
 // Rota para criar uma nova disciplina
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, access.schoolManagerBody('schoolId'), async (req, res) => {
     try {
         const { name, workloads, schoolId } = req.body;
         
@@ -54,7 +55,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // Rota para atualizar uma disciplina
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, access.subjectManage, async (req, res) => {
     console.log(req.body);
     try {
         const { name, workloads } = req.body;
@@ -84,7 +85,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
 });
 
 // Rota para deletar uma disciplina
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, access.subjectManage, async (req, res) => {
     try {
         const subject = await SchoolSubject.findByIdAndDelete(req.params.id);
         if (!subject) return res.status(404).json({ message: 'Disciplina não encontrada.' });
@@ -95,7 +96,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 });
 
 // Rota para associar um professor a uma disciplina
-router.put('/:subjectId/add-teacher/:teacherId', authenticateToken, async (req, res) => {
+router.put('/:subjectId/add-teacher/:teacherId', authenticateToken, access.subjectTeacher, async (req, res) => {
     try {
         const subject = await SchoolSubject.findById(req.params.subjectId);
         const teacher = await User.findById(req.params.teacherId);
@@ -123,7 +124,7 @@ router.put('/:subjectId/add-teacher/:teacherId', authenticateToken, async (req, 
 });
 
 // Rota para desassociar o professor da disciplina
-router.put('/:subjectId/remove-teacher/:teacherId', authenticateToken, async (req, res) => {
+router.put('/:subjectId/remove-teacher/:teacherId', authenticateToken, access.subjectTeacher, async (req, res) => {
     try {
         const subject = await SchoolSubject.findById(req.params.subjectId);
         const teacher = await User.findById(req.params.teacherId);

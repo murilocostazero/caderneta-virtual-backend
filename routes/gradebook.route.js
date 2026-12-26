@@ -1,3 +1,4 @@
+const access = require('../access');
 const express = require('express');
 const router = express.Router();
 const Gradebook = require('../models/gradebook.model');
@@ -7,7 +8,7 @@ const { authenticateToken, sortLessonsInGradebook } = require('../utilities');
 const hasRealGrade = require('../validators');
 
 // 1. Rota que busca um gradebook por ID
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/:id', authenticateToken, access.gradebook.access, async (req, res) => {
     try {
         const gradebook = await Gradebook.findById(req.params.id)
             .populate('teacher', 'name') // Preenche o campo 'professor' com o nome do professor
@@ -28,7 +29,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 });
 
 // 2. Rota que busca todos os gradebooks de um teacher
-router.get('/teacher/:teacherId', authenticateToken, async (req, res) => {
+router.get('/teacher/:teacherId', authenticateToken, access.teacherList, async (req, res) => {
     try {
         const gradebooks = await Gradebook.find({ teacher: req.params.teacherId })
             .populate('teacher', 'name') // Preenche o campo 'professor' com o nome do professor
@@ -56,7 +57,7 @@ router.get('/teacher/:teacherId', authenticateToken, async (req, res) => {
 });
 
 // 3. Rota que busca todos os gradebooks de uma escola
-router.get('/school/:schoolId', authenticateToken, async (req, res) => {
+router.get('/school/:schoolId', authenticateToken, access.schoolManager('schoolId'), async (req, res) => {
     try {
         const skip = parseInt(req.query.skip) || 0;
         const limit = parseInt(req.query.limit) || 10;
@@ -95,7 +96,7 @@ router.get('/school/:schoolId', authenticateToken, async (req, res) => {
     }
 });
 
-router.get('/school-allgb/:schoolId', authenticateToken, async (req, res) => {
+router.get('/school-allgb/:schoolId', authenticateToken, access.schoolManager('schoolId'), async (req, res) => {
     try {
         // Busca direta: sem a etapa de pegar só os IDs antes
         const gradebooks = await Gradebook.find({ school: req.params.schoolId })
@@ -130,7 +131,7 @@ router.get('/school-allgb/:schoolId', authenticateToken, async (req, res) => {
 });
 
 // 4. Rota que adiciona um novo gradebook
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, access.gradebook.create, async (req, res) => {
     const { academicYear, school, classroom, teacher, subject } = req.body;
 
     const newGradebook = new Gradebook({
@@ -150,7 +151,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // 5. Rota que altera os dados do gradebook
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, access.gradebook.update, async (req, res) => {
     const { academicYear, skill, school, classroom, teacher, subject } = req.body;
 
     try {
@@ -169,7 +170,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
 });
 
 // 6. Adicionar um novo TermSchema
-router.post('/:gradebookId/term', authenticateToken, async (req, res) => {
+router.post('/:gradebookId/term', authenticateToken, access.gradebookNested.access, async (req, res) => {
     try {
         const { gradebookId } = req.params;
         const { name, startDate, endDate } = req.body;
@@ -204,7 +205,7 @@ router.post('/:gradebookId/term', authenticateToken, async (req, res) => {
 });
 
 // 7. Atualizar um TermSchema existente
-router.put('/:gradebookId/term/:termId', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/term/:termId', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     try {
         const { gradebookId, termId } = req.params;
         const { name, startDate, endDate } = req.body;
@@ -239,7 +240,7 @@ router.put('/:gradebookId/term/:termId', authenticateToken, async (req, res) => 
 });
 
 //Deletar um term
-router.delete('/:gradebookId/term/:termId', authenticateToken, async (req, res) => {
+router.delete('/:gradebookId/term/:termId', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     try {
         const { gradebookId, termId } = req.params;
 
@@ -273,7 +274,7 @@ router.delete('/:gradebookId/term/:termId', authenticateToken, async (req, res) 
 
 
 // 8. Rota para adicionar uma nova Lesson
-router.post('/:gradebookId/term/:termId/lesson', authenticateToken, async (req, res) => {
+router.post('/:gradebookId/term/:termId/lesson', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     const { topic, date, workload } = req.body;
     if (!topic || !date || !workload) {
         return res.status(400).json({ message: 'Assunto, data e carga horária são obrigatórios' });
@@ -329,7 +330,7 @@ router.post('/:gradebookId/term/:termId/lesson', authenticateToken, async (req, 
 });
 
 // 9. Rota para editar uma Lesson
-router.put('/:gradebookId/term/:termId/lesson/:lessonId', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/term/:termId/lesson/:lessonId', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     const { topic, date, workload } = req.body;
     try {
         const gradebook = await Gradebook.findById(req.params.gradebookId)
@@ -375,7 +376,7 @@ router.put('/:gradebookId/term/:termId/lesson/:lessonId', authenticateToken, asy
 });
 
 // 10. Rota para excluir uma Lesson
-router.delete('/:gradebookId/term/:termId/lesson/:lessonId', authenticateToken, async (req, res) => {
+router.delete('/:gradebookId/term/:termId/lesson/:lessonId', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     try {
         const gradebook = await Gradebook.findById(req.params.gradebookId)
             .populate('teacher', 'name') // Popula o campo 'teacher' com o nome do professor
@@ -414,7 +415,7 @@ router.delete('/:gradebookId/term/:termId/lesson/:lessonId', authenticateToken, 
 });
 
 // 11. Rota para criar uma chamada
-router.post('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticateToken, async (req, res) => {
+router.post('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     const { attendance } = req.body; // Array de { studentId, present }
 
     try {
@@ -452,7 +453,7 @@ router.post('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authentica
 });
 
 // Rota para transferir cadernetas de um professor para outro
-router.put('/transfer/:gradebookId', authenticateToken, async (req, res) => {
+router.put('/transfer/:gradebookId', authenticateToken, access.gradebookNested.manage, async (req, res) => {
     try {
         const { gradebookId } = req.params;
         const { newTeacherId } = req.body;
@@ -489,12 +490,6 @@ router.put('/transfer/:gradebookId', authenticateToken, async (req, res) => {
         //     });
         // }
 
-        // Verifica se o novo professor pertence à mesma escola
-        if (newTeacher.lastSelectedSchool?.toString() !== gradebook.school._id.toString()) {
-            return res.status(400).json({ 
-                message: 'O novo professor não pertence à mesma escola.' 
-            });
-        }
 
         // Guarda informações do professor antigo para o histórico
         const oldTeacher = {
@@ -554,7 +549,7 @@ router.put('/transfer/:gradebookId', authenticateToken, async (req, res) => {
 });
 
 // Rota para editar uma chamada
-router.put('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     const { attendance } = req.body; // Array atualizado
 
     try {
@@ -589,7 +584,7 @@ router.put('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticat
 });
 
 // Rota que busca uma chamada
-router.get('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticateToken, async (req, res) => {
+router.get('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticateToken, access.gradebookNested.access, async (req, res) => {
     try {
         const gradebook = await Gradebook.findById(req.params.gradebookId)
             .populate({
@@ -627,7 +622,7 @@ router.get('/:gradebookId/term/:termId/lesson/:lessonId/attendance', authenticat
 //---------STUDENT GRADES
 
 // GET: Buscar os dados de um bimestre específico em uma caderneta
-router.get('/:gradebookId/term/:termId/evaluations', authenticateToken, async (req, res) => {
+router.get('/:gradebookId/term/:termId/evaluations', authenticateToken, access.gradebookNested.access, async (req, res) => {
     try {
         const { gradebookId, termId } = req.params;
 
@@ -716,7 +711,7 @@ router.get('/:gradebookId/term/:termId/evaluations', authenticateToken, async (r
 });
 
 // PUT: Alterar as avaliações de todos os alunos no bimestre
-router.put('/:gradebookId/term/:termId/evaluations', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/term/:termId/evaluations', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     try {
         const { gradebookId, termId } = req.params;
         const evaluations = req.body.evaluations; // Array de avaliações
@@ -810,7 +805,7 @@ router.put('/:gradebookId/term/:termId/evaluations', authenticateToken, async (r
 
 //ALTERA NOTA POR NOTA
 // PUT - Salvar avaliação de um único aluno (OTIMIZADO PARA CONEXÕES LENTAS)
-router.put('/:gradebookId/term/:termId/student/:studentId', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/term/:termId/student/:studentId', authenticateToken, access.gradebookNested.openTerm, async (req, res) => {
     try {
         const { gradebookId, termId, studentId } = req.params;
         const {
@@ -904,7 +899,7 @@ router.put('/:gradebookId/term/:termId/student/:studentId', authenticateToken, a
 });
 
 //REGISTRO GERAL
-router.get('/:gradebookId/learning-record', authenticateToken, async (req, res) => {
+router.get('/:gradebookId/learning-record', authenticateToken, access.gradebookNested.access, async (req, res) => {
     try {
         const { gradebookId } = req.params;
 
@@ -1018,7 +1013,7 @@ router.get('/:gradebookId/learning-record', authenticateToken, async (req, res) 
 });
 
 // PUT - Salva ou altera Recuperação Final de um aluno
-router.put('/:gradebookId/final-recovery/:studentId', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/final-recovery/:studentId', authenticateToken, access.gradebookNested.access, async (req, res) => {
     try {
         const { gradebookId, studentId } = req.params;
         const { finalRecovery } = req.body;
@@ -1087,7 +1082,7 @@ router.put('/:gradebookId/final-recovery/:studentId', authenticateToken, async (
     }
 });
 
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, access.gradebook.manage, async (req, res) => {
     try {
         const gradebook = await Gradebook.findByIdAndDelete(req.params.id);
         if (!gradebook) return res.status(404).json({ message: 'Caderneta não encontrada' });
@@ -1098,7 +1093,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 });
 
 // VISTO DO COORDENADOR
-router.put('/:gradebookId/terms/:termId/approve', authenticateToken, async (req, res) => {
+router.put('/:gradebookId/terms/:termId/approve', authenticateToken, access.gradebookNested.manage, async (req, res) => {
     try {
         const { gradebookId, termId } = req.params;
 

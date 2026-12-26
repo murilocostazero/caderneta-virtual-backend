@@ -1,3 +1,4 @@
+const access = require('../access');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -118,7 +119,7 @@ router.get('/get-user', authenticateToken, async (req, res) => {
     });
 });
 
-router.get('/get-user/:id', authenticateToken, async (req, res) => {
+router.get('/get-user/:id', authenticateToken, access.userRead, async (req, res) => {
     const user = await User.findOne({ _id: req.params.id });
     if (!user) {
         return res.sendStatus(401);
@@ -131,9 +132,9 @@ router.get('/get-user/:id', authenticateToken, async (req, res) => {
 });
 
 // Rota para buscar todos os professores
-router.get('/get-team/:schoolId', authenticateToken, async (req, res) => {
+router.get('/get-team/:schoolId', authenticateToken, access.schoolManager('schoolId'), async (req, res) => {
     try {
-        const team = await User.find({ lastSelectedSchool: req.params.schoolId })
+        const team = await User.find({ schools: req.params.schoolId })
         .sort({ 'name': 1 });
 
         res.status(200).json(team);
@@ -173,7 +174,7 @@ router.put('/complete-profile', authenticateToken, async (req, res) => {
 });
 
 // Rota PUT para atualizar o campo lastSelectedSchool
-router.put('/update-last-school/:id', authenticateToken, async (req, res) => {
+router.put('/update-last-school/:id', authenticateToken, access.selectSchool, async (req, res) => {
     try {
         const userId = req.params.id;
         const { schoolId } = req.body;
@@ -202,7 +203,7 @@ router.put('/update-last-school/:id', authenticateToken, async (req, res) => {
     }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', authenticateToken, access.userDelete, async (req, res) => {
     try {
         const { id } = req.params;
 
@@ -221,7 +222,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 // Rota para remover um professor do array de professores de uma escola
-router.put('/remove-teacher/:schoolId/:teacherId', async (req, res) => {
+router.put('/remove-teacher/:schoolId/:teacherId', authenticateToken, access.schoolManager('schoolId'), async (req, res) => {
     try {
         const { schoolId, teacherId } = req.params;
 
@@ -236,6 +237,8 @@ router.put('/remove-teacher/:schoolId/:teacherId', async (req, res) => {
             return res.status(404).json({ message: 'Escola não encontrada.' });
         }
 
+        await User.findByIdAndUpdate(teacherId, { $pull: { schools: schoolId } });
+
         res.status(200).json({ message: 'Professor removido com sucesso.', school });
     } catch (error) {
         console.error(error);
@@ -244,7 +247,7 @@ router.put('/remove-teacher/:schoolId/:teacherId', async (req, res) => {
 });
 
 // Rota para adicionar um novo usuário
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, access.userCreate, async (req, res) => {
     const {
         name,
         email,
@@ -271,6 +274,7 @@ router.post('/', authenticateToken, async (req, res) => {
             birthDate,
             userType,
             lastSelectedSchool,
+            schools: [lastSelectedSchool],
         });
 
         // Salva no banco de dados
@@ -291,7 +295,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // Rota para atualizar um usuário existente
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, access.userUpdate, async (req, res) => {
     const userId = req.params.id;
     const {
         name,

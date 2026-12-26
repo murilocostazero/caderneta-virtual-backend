@@ -1,9 +1,10 @@
+const access = require('../access');
 const express = require('express');
 const router = express.Router();
 const Classroom = require('../models/classroom.model'); // Importa o modelo da turma
 const { authenticateToken } = require('../utilities');
 
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/:id', authenticateToken, access.classroomRead, async (req, res) => {
     try {
         const classroomData = await Classroom.findById(req.params.id).populate('school');
         if (!classroomData) {
@@ -16,7 +17,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
     }
 });
 
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, access.schoolManagerBody('school'), async (req, res) => {
     try {
         const { classroomType, grade, name, shift, school } = req.body;
         const newClassroom = new Classroom({ classroomType, grade, name, shift, school });
@@ -28,7 +29,7 @@ router.post('/', authenticateToken, async (req, res) => {
     }
 });
 
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, access.classroomManage, async (req, res) => {
     try {
         const { classroomType, grade, name, shift } = req.body;
         const updatedClassroom = await Classroom.findByIdAndUpdate(
@@ -46,7 +47,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     }
 });
 
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, access.classroomManage, async (req, res) => {
     try {
         const classroomData = await Classroom.findById(req.params.id);
         if (!classroomData) {
@@ -65,7 +66,7 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     }
 });
 
-router.get('/:schoolId/classes', authenticateToken, async (req, res) => {
+router.get('/:schoolId/classes', authenticateToken, access.schoolMember('schoolId'), async (req, res) => {
     try {
         const classes = await Classroom.find({ school: req.params.schoolId }).sort({ grade: 1, name: 1 });
         res.status(200).json(classes);

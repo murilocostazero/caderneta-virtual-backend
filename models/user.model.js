@@ -39,6 +39,8 @@ const userSchema = new Schema({
 		type: String,
 		enum: ['manager', 'teacher'],
 	},
+	// Escolas às quais o usuário tem acesso (alterado apenas pelo servidor)
+	schools: [{ type: Schema.Types.ObjectId, ref: 'School' }],
 	lastSelectedSchool: {
 		type: Schema.Types.ObjectId,
 		ref: 'School',

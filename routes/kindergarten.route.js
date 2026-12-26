@@ -1,3 +1,4 @@
+const access = require('../access');
 const express = require('express');
 const router = express.Router();
 const Kindergarten = require('../models/kindergarten.model');
@@ -6,7 +7,7 @@ const ExperienceField = require('../models/experienceField.model');
 const { authenticateToken, sortLessonsInGradebook } = require('../utilities');
 
 // 1. Rota que busca um kindergarten por ID
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/:id', authenticateToken, access.kindergarten.access, async (req, res) => {
     try {
         const kindergarten = await Kindergarten.findById(req.params.id)
             .populate('teacher', 'name') // Preenche o campo 'professor' com o nome do professor
@@ -26,7 +27,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 });
 
 // 2. Rota que busca todos os kindergartens de um teacher
-router.get('/teacher/:teacherId', authenticateToken, async (req, res) => {
+router.get('/teacher/:teacherId', authenticateToken, access.teacherList, async (req, res) => {
     try {
         const kindergartens = await Kindergarten.find({ teacher: req.params.teacherId })
             .populate('teacher', 'name') // Popula o campo 'teacher' com o nome do professor
@@ -52,7 +53,7 @@ router.get('/teacher/:teacherId', authenticateToken, async (req, res) => {
 });
 
 // 3. Rota que busca todos os kindergartens de uma escola
-router.get('/school/:schoolId', authenticateToken, async (req, res) => {
+router.get('/school/:schoolId', authenticateToken, access.schoolManager('schoolId'), async (req, res) => {
     try {
         const skip = parseInt(req.query.skip) || 0;
         const limit = parseInt(req.query.limit) || 10;
@@ -90,7 +91,7 @@ router.get('/school/:schoolId', authenticateToken, async (req, res) => {
 });
 
 // 4. Rota que adiciona um novo kindergarten
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, access.kindergarten.create, async (req, res) => {
     const { academicYear, school, classroom, teacher } = req.body;
 
     const newKindergarten = new Kindergarten({
@@ -109,7 +110,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // 5. Rota que altera os dados do kindergarten
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, access.kindergarten.update, async (req, res) => {
     const { academicYear, skill, school, classroom, teacher } = req.body;
 
     try {
@@ -128,7 +129,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
 });
 
 // 6. Adicionar um novo TermSchema
-router.post('/:kindergartenId/term', authenticateToken, async (req, res) => {
+router.post('/:kindergartenId/term', authenticateToken, access.kindergartenNested.access, async (req, res) => {
     try {
         const { kindergartenId } = req.params;
         const { name, startDate, endDate } = req.body;
@@ -162,7 +163,7 @@ router.post('/:kindergartenId/term', authenticateToken, async (req, res) => {
 });
 
 // 7. Atualizar um TermSchema existente
-router.put('/:kindergartenId/term/:termId', authenticateToken, async (req, res) => {
+router.put('/:kindergartenId/term/:termId', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     try {
         const { kindergartenId, termId } = req.params;
         const { name, startDate, endDate } = req.body;
@@ -196,7 +197,7 @@ router.put('/:kindergartenId/term/:termId', authenticateToken, async (req, res) 
 });
 
 //Deletar um term
-router.delete('/:kindergartenId/term/:termId', authenticateToken, async (req, res) => {
+router.delete('/:kindergartenId/term/:termId', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     try {
         const { kindergartenId, termId } = req.params;
 
@@ -228,7 +229,7 @@ router.delete('/:kindergartenId/term/:termId', authenticateToken, async (req, re
 });
 
 // 8. Rota para adicionar uma nova Lesson
-router.post('/:kindergartenId/term/:termId/lesson', authenticateToken, async (req, res) => {
+router.post('/:kindergartenId/term/:termId/lesson', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     const { topic, date } = req.body;
     if (!topic || !date) {
         return res.status(400).json({ message: 'Assunto e data são obrigatórios' });
@@ -267,7 +268,7 @@ router.post('/:kindergartenId/term/:termId/lesson', authenticateToken, async (re
 });
 
 // 9. Rota para editar uma Lesson
-router.put('/:kindergartenId/term/:termId/lesson/:lessonId', authenticateToken, async (req, res) => {
+router.put('/:kindergartenId/term/:termId/lesson/:lessonId', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     const { topic, date } = req.body;
 
     try {
@@ -313,7 +314,7 @@ router.put('/:kindergartenId/term/:termId/lesson/:lessonId', authenticateToken, 
 });
 
 // Rota para excluir uma Lesson
-router.delete('/:kindergartenId/term/:termId/lesson/:lessonId', authenticateToken, async (req, res) => {
+router.delete('/:kindergartenId/term/:termId/lesson/:lessonId', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     try {
         const kindergarten = await Kindergarten.findById(req.params.kindergartenId)
             .populate('teacher', 'name') // Popula o campo 'teacher' com o nome do professor
@@ -350,7 +351,7 @@ router.delete('/:kindergartenId/term/:termId/lesson/:lessonId', authenticateToke
 });
 
 //Rota para criar uma chamada
-router.post('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenticateToken, async (req, res) => {
+router.post('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     const { attendance } = req.body; // Array de { studentId, present }
 
     try {
@@ -387,7 +388,7 @@ router.post('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authent
 });
 
 // Rota para editar uma chamada
-router.put('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenticateToken, async (req, res) => {
+router.put('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     const { attendance } = req.body; // Array atualizado
 
     try {
@@ -421,7 +422,7 @@ router.put('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenti
 });
 
 // Rota que busca uma chamada
-router.get('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenticateToken, async (req, res) => {
+router.get('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenticateToken, access.kindergartenNested.access, async (req, res) => {
     try {
         const kindergarten = await Kindergarten.findById(req.params.kindergartenId)
             .populate({
@@ -457,7 +458,7 @@ router.get('/:kindergartenId/term/:termId/lesson/:lessonId/attendance', authenti
 });
 
 //---------STUDENT GRADES
-router.get('/:kindergartenId/term/:termId/evaluations', authenticateToken, async (req, res) => {
+router.get('/:kindergartenId/term/:termId/evaluations', authenticateToken, access.kindergartenNested.access, async (req, res) => {
     try {
         const { kindergartenId, termId } = req.params;
 
@@ -538,7 +539,7 @@ router.get('/:kindergartenId/term/:termId/evaluations', authenticateToken, async
 });
 
 // PUT: Alterar as avaliações de todos os alunos no bimestre
-router.put('/:kindergartenId/term/:termId/evaluations', authenticateToken, async (req, res) => {
+router.put('/:kindergartenId/term/:termId/evaluations', authenticateToken, access.kindergartenNested.openTerm, async (req, res) => {
     try {
         const { kindergartenId, termId } = req.params;
         const { evaluations } = req.body; // Array de avaliações
@@ -611,7 +612,7 @@ router.put('/:kindergartenId/term/:termId/evaluations', authenticateToken, async
 });
 
 // Rota para obter o Registro Geral
-router.get('/:kindergartenId/learning-record', authenticateToken, async (req, res) => {
+router.get('/:kindergartenId/learning-record', authenticateToken, access.kindergartenNested.access, async (req, res) => {
     try {
         const { kindergartenId } = req.params;
 
@@ -720,7 +721,7 @@ router.get('/:kindergartenId/learning-record', authenticateToken, async (req, re
     }
 });
 
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, access.kindergarten.manage, async (req, res) => {
     try {
         const kindergarten = await Kindergarten.findByIdAndDelete(req.params.id);
         if (!kindergarten) return res.status(404).json({ message: 'Caderneta não encontrada' });
