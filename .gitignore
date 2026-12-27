@@ -22,3 +22,6 @@ Thumbs.db
 # Ignore o .env de produção, se houver
 .env.production
 config.json
+
+# Backups do banco (dados pessoais: nunca enviar ao GitHub)
+backups/
