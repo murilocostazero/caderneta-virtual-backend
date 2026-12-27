@@ -1,3 +1,4 @@
+const access = require('../access');
 const express = require('express');
 const router = express.Router();
 const Student = require('../models/student.model'); // Assumindo que o modelo Student está neste caminho
@@ -7,7 +8,7 @@ const { authenticateToken } = require('../utilities');
 const { default: mongoose } = require('mongoose');
 
 // 1. Rota que busca todos os alunos de uma turma
-router.get('/classrooms/:classroomId', authenticateToken, async (req, res) => {
+router.get('/classrooms/:classroomId', authenticateToken, access.studentsOfClassroom, async (req, res) => {
     try {
         const students = await Student.find({ classroom: req.params.classroomId }).sort({ name: 1 });
         res.status(200).json(students);
@@ -19,7 +20,7 @@ router.get('/classrooms/:classroomId', authenticateToken, async (req, res) => {
 });
 
 // 2. Rota que busca 1 aluno por id
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/:id', authenticateToken, access.studentRead, async (req, res) => {
     try {
         const student = await Student.findById(req.params.id);
         if (!student) {
@@ -32,7 +33,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 });
 
 // 3. Rota que cadastra 1 novo aluno
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, access.studentCreate, async (req, res) => {
     const { name, cpf, birthDate, contact, address, guardian, studentSituation, classroom } = req.body;
 
     try {
@@ -59,7 +60,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // 4. Rota que altera os dados de 1 aluno
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', authenticateToken, access.studentManage, async (req, res) => {
     const { name, cpf, birthDate, contact, address, studentSituation, guardian } = req.body;
     const studentId = req.params.id;
 
@@ -88,7 +89,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
 });
 
 // 5. Rota que muda o aluno de turma
-router.patch('/:id/change-classroom', authenticateToken, async (req, res) => {
+router.patch('/:id/change-classroom', authenticateToken, access.studentTransfer, async (req, res) => {
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -145,7 +146,7 @@ router.patch('/:id/change-classroom', authenticateToken, async (req, res) => {
 });
 
 // 6. Rota que deleta um aluno
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, access.studentManage, async (req, res) => {
     try {
         const deletedStudent = await Student.findByIdAndDelete(req.params.id);
 
