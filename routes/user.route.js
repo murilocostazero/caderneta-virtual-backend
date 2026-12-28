@@ -9,6 +9,13 @@ const { authenticateToken } = require('../utilities');
 const router = express.Router();
 const transporter = require('../mailer');
 
+// Só aceita texto preenchido: bloqueia objetos como {"$ne": null} nas consultas
+const isText = (value) => typeof value === 'string' && value.length > 0;
+// O banco guarda apenas o hash do token de redefinição
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+// Mesma regra da tela de redefinição: 6+ caracteres, com letra, número e símbolo
+const strongPassword = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{6,}$/;
+
 // Rota principal
 router.get('/', (req, res) => {
     res.json({ data: 'Olá mundo!' });
@@ -60,7 +67,7 @@ router.get('/', (req, res) => {
 router.post('/login', async (req, res) => {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
         return res.status(400).json({ err: true, message: 'Email e senha são obrigatórios.' });
     }
 
@@ -343,6 +350,10 @@ router.put('/:id', authenticateToken, access.userUpdate, async (req, res) => {
 router.post('/forgot-password', async (req, res) => {
     const { email } = req.body;
 
+    if (!isText(email)) {
+        return res.status(400).json({ message: 'Informe o e-mail.' });
+    }
+
     try {
         const user = await User.findOne({ email });
         if (!user) return res.status(404).json({ message: 'Usuário não encontrado' });
@@ -350,7 +361,7 @@ router.post('/forgot-password', async (req, res) => {
         const token = crypto.randomBytes(32).toString('hex');
         const expiration = Date.now() + 3600000; // 1 hora
 
-        user.resetPasswordToken = token;
+        user.resetPasswordToken = hashToken(token);
         user.resetPasswordExpires = expiration;
         await user.save();
 
@@ -379,20 +390,24 @@ router.post('/forgot-password', async (req, res) => {
 router.post('/reset-password', async (req, res) => {
     const { token, newPassword } = req.body;
 
+    if (!isText(token) || !isText(newPassword)) {
+        return res.status(400).json({ message: 'Token inválido ou expirado' });
+    }
+    if (!strongPassword.test(newPassword)) {
+        return res.status(400).json({ message: 'A senha precisa de 6 ou mais caracteres, com letra, número e símbolo.' });
+    }
+
     try {
-        const user = await User.findOne({
-            resetPasswordToken: token,
-            resetPasswordExpires: { $gt: Date.now() }
-        });
+        const salt = await bcrypt.genSalt(10);
+        const password = await bcrypt.hash(newPassword, salt);
+
+        // Busca e invalida o token numa única operação: cada link vale uma vez
+        const user = await User.findOneAndUpdate(
+            { resetPasswordToken: hashToken(token), resetPasswordExpires: { $gt: Date.now() } },
+            { $set: { password }, $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 } }
+        );
 
         if (!user) return res.status(400).json({ message: 'Token inválido ou expirado' });
-
-        const salt = await bcrypt.genSalt(10);
-        user.password = await bcrypt.hash(newPassword, salt);
-
-        user.resetPasswordToken = undefined;
-        user.resetPasswordExpires = undefined;
-        await user.save();
 
         res.status(200).json({ message: 'Senha redefinida com sucesso' });
 
